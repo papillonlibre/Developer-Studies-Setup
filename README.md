@@ -25,9 +25,9 @@ The VM is ready when `/var/run/spindrift-ready` exists. To re-check later: `~/st
 ```
 bootstrap.sh              the only thing pasted into Brev: fetch this repo, run setup
 configs/
-  versions.env            every pinned version, digest and commit
+  versions.env            every pinned version, digest and commit (including the nooa bound)
   study.env               names, ports and the agent identity
-  *.tmpl                  config files filled in at setup time (Hermes, Relay, smoke test, service)
+  *.tmpl                  config files filled in at setup time (Hermes, Relay, smoke test, service, uv constraints)
 scripts/
   setup.sh                runs the steps below in order
   steps/01_..09_*.sh      one file per setup stage, each short enough to read in a minute

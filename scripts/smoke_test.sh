@@ -28,6 +28,13 @@ unexpected_files() {
 no_unexpected_files() { [ -z "$(unexpected_files)" ]; }
 traces_dir_clean() { [ -z "$(find "$STUDY/traces" -type f ! -name '*.atif.json' ! -name SHA256SUMS)" ]; }
 no_example_repo_clone() { [ ! -e "$HOME/nemoclaw-community" ]; }
+# The documented install must resolve the Helix pin and the nooa version we tested (see versions.env).
+resolves_validated() {
+  local out
+  out="$(echo 'nemo-platform[all]' | uv pip compile - --constraints "$UV_CONSTRAINTS_FILE" \
+         --python-version "$HELIX_PYTHON" --no-header --no-annotate --quiet)" || return 1
+  grep -qx "nemo-platform==$HELIX_PIN" <<<"$out" && grep -qx "nooa==$NOOA_VALIDATED" <<<"$out"
+}
 traces_sanitized() { python3 -I "$REPO_ROOT/scripts/sanitize_traces.py" "$AGENT_VERSION" "$STUDY/traces" "$AGENT_NAME" "$ALIAS" --check; }
 
 # --- Machine
@@ -71,6 +78,9 @@ check "No clone of the example repo on disk"   no_example_repo_clone
 check "Port 8080 free for Helix"               bash -c '! ss -ltn | grep -q ":8080 "'
 check "NeMo Helix NOT preinstalled"            bash -c '! command -v nemo'
 check "Helix repo NOT cloned"                  bash -c '! ls -d $HOME/nemo-platform $HOME/nemo-helix 2>/dev/null | grep -q .'
+check "uv constraints pin nemo-platform $HELIX_PIN and bound nooa" bash -c "grep -qx 'nemo-platform==$HELIX_PIN' $UV_CONSTRAINTS_FILE && grep -q '^nooa[<>=]' $UV_CONSTRAINTS_FILE"
+check "UV_CONSTRAINT is set for new shells"    grep -qx "UV_CONSTRAINT=$UV_CONSTRAINTS_FILE" /etc/environment
+check "Documented install resolves nemo-platform $HELIX_PIN + nooa $NOOA_VALIDATED" resolves_validated
 check "Reach PyPI (nemo-platform)"             curl -fsSI https://pypi.org/simple/nemo-platform/
 check "Reach Helix v0.6 docs"                  curl -fsSI "$DOCS_URL"
 check "Reach Helix 0.6.0 code tag"             curl -fsSI "$CODE_URL"

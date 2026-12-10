@@ -22,3 +22,22 @@ info "uv $(as_user uv --version | awk '{print $2}'); Pythons ready: $HERMES_PYTH
 # Put ~/.local/bin on PATH for login shells, so participants can reach uv and uv-installed tools.
 grep -q 'spindrift-path' "$TARGET_HOME/.bashrc" 2>/dev/null \
   || printf '\n# spindrift-path\nexport PATH="$HOME/.local/bin:$PATH"\n' >> "$TARGET_HOME/.bashrc"
+
+# Constrain what the participant's own `uv tool install "nemo-platform[all]"` resolves (see the
+# "Install constraints" block in configs/versions.env). The constraints file is root-owned and is
+# switched on with UV_CONSTRAINT in the login user's shells. Setup's own uv calls are not affected,
+# because the variable is not set in this process.
+install -d -m 755 "$(dirname "$UV_CONSTRAINTS_FILE")"
+render "$REPO_ROOT/configs/uv-constraints.txt.tmpl" "$UV_CONSTRAINTS_FILE"
+chmod 644 "$UV_CONSTRAINTS_FILE"
+touch /etc/environment
+sed -i '/^UV_CONSTRAINT=/d' /etc/environment
+echo "UV_CONSTRAINT=$UV_CONSTRAINTS_FILE" >> /etc/environment
+if ! grep -q 'spindrift-uv-constraint' "$TARGET_HOME/.bashrc" 2>/dev/null; then
+  {
+    echo ""
+    echo "# spindrift-uv-constraint"
+    echo "export UV_CONSTRAINT=\"$UV_CONSTRAINTS_FILE\""
+  } >> "$TARGET_HOME/.bashrc"
+fi
+info "uv constraints: nemo-platform==${HELIX_VERSION_TAG}, nooa${NOOA_CONSTRAINT} ($UV_CONSTRAINTS_FILE)"
