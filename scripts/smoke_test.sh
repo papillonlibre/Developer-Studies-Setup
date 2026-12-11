@@ -98,6 +98,7 @@ check "No clone of the example repo on disk"   no_example_repo_clone
 check "Experimentalist inputs staged (6 train + 4 validation tasks, template, wrapper)" exp_staged
 check "Task image has Hermes $HERMES_VERSION and the mock MCP world" task_image_ok
 check "A task container can reach Bolt via the Docker bridge" bolt_from_container
+check "Terminal capture is set up for new shells" bash -c 'grep -q spindrift-capture "$HOME/.bashrc" && command -v script'
 # --- Helix preconditions (Helix itself must NOT be present)
 check "Port 8080 free for Helix"               bash -c '! ss -ltn | grep -q ":8080 "'
 check "NeMo Helix NOT preinstalled"            bash -c '! command -v nemo'

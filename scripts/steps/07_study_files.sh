@@ -50,3 +50,8 @@ info "Staged $n ATIF traces + ETHOS.md in $STUDY_DIR"
 
 # Local model endpoint for Helix's setup (see configs/local-model.env.tmpl).
 render "$REPO_ROOT/configs/local-model.env.tmpl" "$STUDY_DIR/local-model.env"
+
+# Terminal capture for new interactive shells (see configs/session-capture.sh). Appended once.
+grep -q 'spindrift-capture' "$TARGET_HOME/.bashrc" 2>/dev/null \
+  || cat "$REPO_ROOT/configs/session-capture.sh" >> "$TARGET_HOME/.bashrc"
+chown "$TARGET_USER":"$TARGET_USER" "$TARGET_HOME/.bashrc"
