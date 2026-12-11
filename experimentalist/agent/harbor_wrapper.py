@@ -79,6 +79,130 @@ out.parent.mkdir(parents=True, exist_ok=True)
 out.write_text(answer, encoding='utf-8')
 """
 
+# Helix's Harbor runner documents TRACE_DIR as holding OTLP traces: *.jsonl, one ExportTraceServiceRequest
+# per line, and the Eval Author writes its verifier metrics against exactly that. Relay can write ATIF
+# files but has no OTLP file sink, so this converts the ATIF trajectory into OTLP JSONL (OpenInference
+# attribute names, the same family Relay sends to Intake). Stdlib only; runs inside the task container.
+# Contains no backslashes on purpose (it lives inside a normal Python string).
+_OTLP_PY = """
+import hashlib
+import json
+import sys
+from datetime import datetime
+from pathlib import Path
+
+E9 = 10 ** 9
+
+
+def to_ns(ts, fallback):
+    if not ts:
+        return fallback
+    try:
+        if '.' not in ts:
+            return int(datetime.fromisoformat(ts.replace('Z', '+00:00')).timestamp()) * E9
+        base, rest = ts.split('.', 1)
+        i = 0
+        while i < len(rest) and rest[i].isdigit():
+            i += 1
+        frac, tz = rest[:i], (rest[i:] or '+00:00')
+        dt = datetime.fromisoformat(base + tz.replace('Z', '+00:00'))
+        return int(dt.timestamp()) * E9 + int((frac + '000000000')[:9])
+    except Exception:
+        return fallback
+
+
+def span_id(seed):
+    return hashlib.sha256(seed.encode()).hexdigest()[:16]
+
+
+def attr(key, value):
+    if isinstance(value, bool):
+        return {'key': key, 'value': {'boolValue': value}}
+    if isinstance(value, int):
+        return {'key': key, 'value': {'intValue': str(value)}}
+    text = value if isinstance(value, str) else json.dumps(value, ensure_ascii=False)
+    return {'key': key, 'value': {'stringValue': text}}
+
+
+def is_error(content):
+    flat = str(content).replace(chr(92), '')
+    return 'ok": false' in flat or flat.startswith('Error')
+
+
+def convert(path, out_dir):
+    d = json.loads(path.read_text(encoding='utf-8'))
+    session = str(d.get('session_id') or path.stem)
+    trace_id = session.replace('-', '')
+    if len(trace_id) != 32 or any(c not in '0123456789abcdefABCDEF' for c in trace_id):
+        trace_id = hashlib.sha256(session.encode()).hexdigest()[:32]
+    agent = d.get('agent') or {}
+    steps = d.get('steps') or []
+    starts = []
+    prev = 1700000000 * E9
+    for s in steps:
+        prev = to_ns(s.get('timestamp'), prev + 1000000)
+        starts.append(prev)
+    ends = [starts[i + 1] if i + 1 < len(steps) else starts[i] + 1000000 for i in range(len(steps))]
+    first_user = next((str(s.get('message') or '') for s in steps if s.get('source') == 'user'), '')
+    last_answer = next((str(s.get('message')) for s in reversed(steps)
+                        if s.get('source') == 'agent' and s.get('message')), '')
+    root = span_id(session + ':root')
+    spans = [{
+        'traceId': trace_id, 'spanId': root, 'parentSpanId': '', 'name': 'agent', 'kind': 1,
+        'startTimeUnixNano': str(starts[0] if starts else prev),
+        'endTimeUnixNano': str(ends[-1] if ends else prev),
+        'attributes': [attr('openinference.span.kind', 'AGENT'), attr('session.id', session),
+                       attr('input.value', first_user), attr('output.value', last_answer)],
+        'status': {'code': 1},
+    }]
+    for i, s in enumerate(steps):
+        if s.get('source') != 'agent':
+            continue
+        calls = s.get('tool_calls') or []
+        results = {}
+        for r in ((s.get('observation') or {}).get('results') or []):
+            results[r.get('source_call_id')] = r.get('content')
+        out_val = s.get('message') or ''
+        if calls and not out_val:
+            out_val = json.dumps([{'tool_call_id': c.get('tool_call_id'), 'function_name': c.get('function_name'),
+                                   'arguments': c.get('arguments')} for c in calls], ensure_ascii=False)
+        spans.append({
+            'traceId': trace_id, 'spanId': span_id('%s:llm:%d' % (session, i)), 'parentSpanId': root,
+            'name': 'llm', 'kind': 1, 'startTimeUnixNano': str(starts[i]), 'endTimeUnixNano': str(ends[i]),
+            'attributes': [attr('openinference.span.kind', 'LLM'),
+                           attr('llm.model_name', s.get('model_name') or agent.get('model_name') or ''),
+                           attr('input.value', first_user), attr('output.value', out_val)],
+            'status': {'code': 1},
+        })
+        for j, c in enumerate(calls):
+            content = results.get(c.get('tool_call_id'))
+            failed = content is not None and is_error(content)
+            attrs = [attr('openinference.span.kind', 'TOOL'), attr('tool.name', c.get('function_name') or ''),
+                     attr('input.value', c.get('arguments')), attr('output.value', '' if content is None else content)]
+            status = {'code': 1}
+            if failed:
+                attrs += [attr('error.type', 'tool_error'), attr('error.message', str(content)[:500])]
+                status = {'code': 2, 'message': str(content)[:200]}
+            spans.append({
+                'traceId': trace_id, 'spanId': span_id('%s:tool:%d:%d' % (session, i, j)), 'parentSpanId': root,
+                'name': c.get('function_name') or 'tool', 'kind': 1,
+                'startTimeUnixNano': str(starts[i]), 'endTimeUnixNano': str(ends[i]),
+                'attributes': attrs, 'status': status,
+            })
+    resource = [attr('service.name', agent.get('name') or 'hermes'), attr('service.version', agent.get('version') or ''),
+                attr('agent.name', agent.get('name') or 'hermes'), attr('agent.version', agent.get('version') or '')]
+    line = {'resourceSpans': [{'resource': {'attributes': resource},
+                               'scopeSpans': [{'scope': {'name': 'spindrift.atif_to_otlp'}, 'spans': spans}]}]}
+    target = out_dir / (path.name[:-len('.atif.json')] + '.jsonl')
+    target.write_text(json.dumps(line, ensure_ascii=False) + chr(10), encoding='utf-8')
+    return target
+
+
+trace_dir = Path(sys.argv[1])
+done = [convert(p, trace_dir) for p in sorted(trace_dir.glob('*.atif.json'))]
+print('otlp files written: %d' % len(done), file=sys.stderr)
+"""
+
 
 class WrappedAgent(BaseAgent):
     SUPPORTS_ATIF = False
@@ -183,6 +307,7 @@ filename_template = "trajectory-{{session_id}}.atif.json"
         await self._put(environment, self._hermes_config(base_url), f"{HERMES_HOME}/config.yaml")
         await self._put(environment, self._relay_toml(), f"{HERMES_HOME}/plugins.toml")
         await self._put(environment, _EXTRACT_PY, "/tmp/extract-answer.py")
+        await self._put(environment, _OTLP_PY, "/tmp/atif_to_otlp.py")
 
         env = {
             "HERMES_HOME": HERMES_HOME,
@@ -203,6 +328,7 @@ filename_template = "trajectory-{{session_id}}.atif.json"
         finally:
             await environment.exec(
                 command="hermes sessions export /logs/agent/hermes-session.jsonl --source cli 2>/dev/null || true; "
-                        "python3 /tmp/extract-answer.py",
+                        "python3 /tmp/extract-answer.py; "
+                        f"python3 /tmp/atif_to_otlp.py {TRACE_DIR} || true",
                 env=env, timeout_sec=60,
             )

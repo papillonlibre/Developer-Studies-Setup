@@ -15,6 +15,7 @@ builder_config:
 outcome_evaluator_config:
   n_attempts: 1
   n_concurrent_trials: 1
-  trace_format: atif           # our WrappedAgent writes ATIF to /app/traces, not OTLP
+  # trace_format stays at Helix's default (otlp): the Eval Author writes its verifier metrics against
+  # OTLP *.jsonl in $TRACE_DIR, which harbor_wrapper.py produces from Relay's ATIF output.
 eval_author:
-  max_traces: 3
+  max_traces: 1                # Bolt's fill_task_template loop failed at 3 traces (Helix caps it at 20 iterations)
