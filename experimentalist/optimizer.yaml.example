@@ -1,0 +1,11 @@
+# EXAMPLE ONLY. Not active: a discovered optimizer.yaml sends Analyst Insights to a local file instead
+# of the Insights API/Studio. Use it explicitly:  nemo agents experimentalist run --profile <this file>
+agent: hermes
+ethos: ../ETHOS.md
+workspace: default
+agent_source: ./agent
+task_template: ./task-template
+experiment_config: ./experiment-config.yaml
+datasets:
+  train: ./harbor_eval/dataset/train
+  validation: ./harbor_eval/dataset/validation

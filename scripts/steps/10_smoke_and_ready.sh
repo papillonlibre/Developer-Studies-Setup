@@ -1,4 +1,4 @@
-# Step 9: smoke test and readiness. Sourced by setup.sh.
+# Step 10: smoke test and readiness. Sourced by setup.sh.
 # The smoke test is also installed in ~/study so it can be re-run by hand.
 # shellcheck shell=bash
 

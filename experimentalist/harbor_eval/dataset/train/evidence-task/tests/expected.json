@@ -1,0 +1,11 @@
+{
+  "required_fact_groups": [
+    [
+      "ava"
+    ],
+    [
+      "in progress",
+      "in_progress"
+    ]
+  ]
+}

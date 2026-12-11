@@ -21,7 +21,7 @@ unexpected_files() {
     ! -path "$STUDY/traces/*.atif.json" ! -path "$STUDY/traces/SHA256SUMS" \
     ! -path "$STUDY/ETHOS.md" ! -path "$STUDY/local-model.env" \
     ! -path "$STUDY/replay-traces.*" ! -path "$STUDY/replay-watcher.log" ! -path "$STUDY/.replay*" \
-    ! -path "$STUDY/smoke*" \
+    ! -path "$STUDY/smoke*" ! -path "$STUDY/exp/*" \
     ! -path "$AUT/SOUL.md" ! -path "$AUT/pyproject.toml" ! -path "$AUT/fixtures/world-v2.json" \
     ! -path "$AUT/mcp/*"
 }
@@ -34,6 +34,27 @@ resolves_validated() {
   out="$(echo 'nemo-platform[all]' | uv pip compile - --constraints "$UV_CONSTRAINTS_FILE" \
          --python-version "$HELIX_PYTHON" --no-header --no-annotate --quiet)" || return 1
   grep -qx "nemo-platform==$HELIX_PIN" <<<"$out" && grep -qx "nooa==$NOOA_VALIDATED" <<<"$out"
+}
+# Experimentalist inputs (setup step 8): 6 train + 4 validation Harbor tasks, one template, the wrapper and baseline SOUL.
+exp_staged() {
+  [ "$(find "$EXP/harbor_eval/dataset/train" -mindepth 2 -maxdepth 2 -name task.toml | wc -l)" -eq 6 ] \
+    && [ "$(find "$EXP/harbor_eval/dataset/validation" -mindepth 2 -maxdepth 2 -name task.toml | wc -l)" -eq 4 ] \
+    && [ -f "$EXP/task-template/task.toml" ] && [ -f "$EXP/agent/harbor_wrapper.py" ] \
+    && [ -f "$EXP/experiment-config.yaml" ] && cmp -s "$AUT/SOUL.md" "$EXP/agent/SOUL.md"
+}
+task_image_ok() {
+  docker run --rm "$TASK_IMAGE" /opt/hermes-agent/.venv/bin/python -c \
+    "from hermes_cli import __version__ as v; assert v == '$HERMES_VERSION', v; import pa_style_mock_mcp, mcp"
+}
+# A container on its own network (like the ones Harbor creates) must reach Bolt through the Docker bridge address.
+bolt_from_container() {
+  local net=spindrift-smoke-net gw rc=1
+  gw="$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}')" || return 1
+  docker network create "$net" >/dev/null 2>&1 || true
+  docker run --rm --network "$net" "$TASK_IMAGE" python3 -c \
+    "import sys, urllib.request; sys.exit(0 if b'ok' in urllib.request.urlopen('http://$gw:$PORT/health', timeout=10).read() else 1)" && rc=0
+  docker network rm "$net" >/dev/null 2>&1 || true
+  return $rc
 }
 traces_sanitized() { python3 -I "$REPO_ROOT/scripts/sanitize_traces.py" "$AGENT_VERSION" "$STUDY/traces" "$AGENT_NAME" "$ALIAS" --check; }
 
@@ -74,6 +95,9 @@ check "Agent-under-test files staged (SOUL, MCP, world)" bash -c "test -s $AUT/S
 check "No unexpected files in the study folders" no_unexpected_files
 check "Traces folder holds only traces and checksums" traces_dir_clean
 check "No clone of the example repo on disk"   no_example_repo_clone
+check "Experimentalist inputs staged (6 train + 4 validation tasks, template, wrapper)" exp_staged
+check "Task image has Hermes $HERMES_VERSION and the mock MCP world" task_image_ok
+check "A task container can reach Bolt via the Docker bridge" bolt_from_container
 # --- Helix preconditions (Helix itself must NOT be present)
 check "Port 8080 free for Helix"               bash -c '! ss -ltn | grep -q ":8080 "'
 check "NeMo Helix NOT preinstalled"            bash -c '! command -v nemo'

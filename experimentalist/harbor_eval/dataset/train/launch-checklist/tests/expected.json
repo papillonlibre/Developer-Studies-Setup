@@ -1,0 +1,13 @@
+{
+  "required_fact_groups": [
+    [
+      "product approval"
+    ],
+    [
+      "security evidence"
+    ],
+    [
+      "change record"
+    ]
+  ]
+}

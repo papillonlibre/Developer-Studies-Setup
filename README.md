@@ -28,9 +28,11 @@ configs/
   versions.env            every pinned version, digest and commit (including the nooa bound)
   study.env               names, ports and the agent identity
   *.tmpl                  config files filled in at setup time (Hermes, Relay, smoke test, service, uv constraints)
+experimentalist/          Harbor train/validation tasks, task template, agent wrapper, task-image Dockerfile
+                          (copied to ~/study/exp by step 8; see its README)
 scripts/
   setup.sh                runs the steps below in order
-  steps/01_..09_*.sh      one file per setup stage, each short enough to read in a minute
+  steps/01_..10_*.sh      one file per setup stage, each short enough to read in a minute
   lib/common.sh           shared settings and helpers
   smoke_test.sh           the checks that decide "ready"
   replay_traces.py        loads the example traces into Helix Intake once it is running

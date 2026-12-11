@@ -1,0 +1,20 @@
+# Smoke-sized Experimentalist run for the study (Helix 0.6.0 schema; every key has a default).
+# Bolt serves ONE request at a time (llama.cpp --parallel 1), so trials must not run concurrently.
+max_rounds: 1
+min_rounds_before_stopping: 1
+max_survivors: 1
+max_candidates: 1
+max_trajectory_tasks: 2
+max_train_batch_tasks: 4
+trajectory_scorer: null
+terminator: null
+storage:
+  publish_winner: false        # default is true; a local agent dir cannot open a PR anyway
+builder_config:
+  max_fix_attempts: 1
+outcome_evaluator_config:
+  n_attempts: 1
+  n_concurrent_trials: 1
+  trace_format: atif           # our WrappedAgent writes ATIF to /app/traces, not OTLP
+eval_author:
+  max_traces: 3

@@ -29,6 +29,7 @@ HERMES_HOME_DIR="${TARGET_HOME}/.hermes"
 RELAY_OUT_DIR="${TARGET_HOME}/hermes-traces"
 BIN_DIR="${TARGET_HOME}/.local/bin"
 UV_CONSTRAINTS_FILE="/etc/uv/constraints.txt"   # see configs/uv-constraints.txt.tmpl
+EXP_DIR="${EXP_DIR:-${STUDY_DIR}/exp}"          # Experimentalist inputs (datasets, task template, agent wrapper)
 HERMES_PY="${HERMES_DIR}/.venv/bin/python"
 
 DEBIAN_FRONTEND=noninteractive
@@ -40,7 +41,7 @@ RENDER_VARS='${REPO_ROOT} ${HERMES_PROVIDER} ${MODEL_ALIAS} ${LLAMA_PORT} ${RELA
 ${HERMES_AGENT_VERSION} ${RELAY_OUT_DIR} ${RELAY_OTLP_TYPE} ${INTAKE_OTLP_URL} ${INTAKE_WORKSPACE}
 ${HERMES_HOME_DIR} ${HERMES_PY} ${STUDY_DIR} ${TARGET_USER} ${EXPECTED_TRACE_COUNT} ${HELIX_PYTHON}
 ${AUT_DIR} ${HERMES_VERSION} ${NEMO_RELAY_VERSION} ${HELIX_DOCS_URL} ${HELIX_CODE_URL}
-${HELIX_VERSION_TAG} ${NOOA_CONSTRAINT} ${NOOA_VALIDATED} ${UV_CONSTRAINTS_FILE}'
+${HELIX_VERSION_TAG} ${NOOA_CONSTRAINT} ${NOOA_VALIDATED} ${UV_CONSTRAINTS_FILE} ${EXP_DIR} ${TASK_IMAGE}'
 RENDER_VARS="${RENDER_VARS//$'\n'/ }"
 
 # ── Logging ──────────────────────────────────────────────────────────

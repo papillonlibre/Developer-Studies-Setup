@@ -1,0 +1,9 @@
+{
+  "required_fact_groups": [
+    [
+      "one business day",
+      "1 business day",
+      "one day"
+    ]
+  ]
+}

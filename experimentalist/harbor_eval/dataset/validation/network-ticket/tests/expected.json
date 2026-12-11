@@ -1,0 +1,14 @@
+{
+  "required_fact_groups": [
+    [
+      "resolved"
+    ],
+    [
+      "no launch impact",
+      "no impact",
+      "did not affect",
+      "not affect",
+      "no effect"
+    ]
+  ]
+}

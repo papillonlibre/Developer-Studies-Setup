@@ -1,0 +1,8 @@
+{
+  "required_fact_groups": [
+    [
+      "security evidence packet",
+      "evidence packet"
+    ]
+  ]
+}

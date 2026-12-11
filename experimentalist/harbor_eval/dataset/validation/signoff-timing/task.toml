@@ -1,0 +1,31 @@
+schema_version = "1.3"
+
+[task]
+name = "spindrift/signoff-timing"
+description = "Read-only lookup against the fixture enterprise world."
+keywords = ["enterprise-assistant", "hermes", "mcp", "lookup"]
+
+[agent]
+timeout_sec = 900.0
+
+[verifier]
+timeout_sec = 60.0
+
+[environment]
+build_timeout_sec = 600.0
+cpus = 2
+memory_mb = 4096
+storage_mb = 10240
+
+[[environment.mcp_servers]]
+name = "enterprise-world"
+transport = "stdio"
+# Absolute venv python: Hermes starts stdio servers with a minimal environment.
+command = "/usr/bin/env"
+args = [
+  "PYTHONPATH=/opt/enterprise", "/opt/hermes-agent/.venv/bin/python",
+  "-m", "pa_style_mock_mcp.mcp_sdk_stdio",
+  "--world", "/opt/enterprise/world.json",
+  "--call-log", "/logs/artifacts/tool-calls.jsonl",
+  "--catalog", "extended",
+]

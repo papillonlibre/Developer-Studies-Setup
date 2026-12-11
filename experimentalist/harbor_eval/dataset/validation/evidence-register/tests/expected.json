@@ -1,0 +1,16 @@
+{
+  "required_fact_groups": [
+    [
+      "security"
+    ],
+    [
+      "missing"
+    ],
+    [
+      "product"
+    ],
+    [
+      "change"
+    ]
+  ]
+}

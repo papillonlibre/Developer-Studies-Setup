@@ -1,4 +1,4 @@
-# Step 8: arm the replay watcher. Sourced by setup.sh.
+# Step 9: arm the replay watcher. Sourced by setup.sh.
 #
 # Intake does not exist at setup time (participants install Helix themselves), so the traces
 # cannot be loaded now. Instead a watcher is armed: it polls Intake's health endpoint and loads

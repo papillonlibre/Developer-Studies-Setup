@@ -21,9 +21,13 @@ info "llama.cpp image: $(docker image inspect "$LLAMA_IMAGE" --format '{{index .
 
 info "Starting llama-server (alias: $MODEL_ALIAS, ctx: $LLAMA_CTX, parallel: $LLAMA_PARALLEL)..."
 docker rm -f llama-bolt >/dev/null 2>&1 || true
+# Also publish on Docker's bridge address (docker0), so containers that Harbor starts for the
+# Experimentalist can reach the model. Still not reachable from outside the VM.
+BRIDGE_IP="$(docker network inspect bridge -f '{{(index .IPAM.Config 0).Gateway}}' 2>/dev/null || true)"
+BRIDGE_IP="${BRIDGE_IP:-172.17.0.1}"
 # Flags follow the model card's 48GB+ recipe. --jinja is required for tool calling.
 docker run -d --name llama-bolt --restart unless-stopped --gpus all "${NVIDIA_BYPASS_ARGS[@]}" \
-  -p "127.0.0.1:${LLAMA_PORT}:8000" -v "$MODEL_DIR":/models:ro \
+  -p "127.0.0.1:${LLAMA_PORT}:8000" -p "${BRIDGE_IP}:${LLAMA_PORT}:8000" -v "$MODEL_DIR":/models:ro \
   "$LLAMA_IMAGE" \
   --host 0.0.0.0 --port 8000 \
   --model "/models/$MODEL_FILE" --mmproj "/models/$MMPROJ_FILE" --alias "$MODEL_ALIAS" \

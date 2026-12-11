@@ -11,11 +11,12 @@
 #   02_system_packages     apt packages
 #   03_docker_gpu          Docker + NVIDIA Container Toolkit
 #   04_uv_python           uv (checksum-verified) + Python 3.11 and 3.12
-#   05_model               Nemotron Bolt GGUF served by llama.cpp on 127.0.0.1:8000
+#   05_model               Nemotron Bolt GGUF served by llama.cpp on 127.0.0.1:8000 (and the Docker bridge)
 #   06_hermes              Hermes Agent (pinned) wired to the local model and to NeMo Relay
 #   07_study_files         the example traces, ETHOS.md and the agent-under-test files
-#   08_replay_watcher      arms the service that loads the traces into Helix Intake
-#   09_smoke_and_ready     runs smoke_test.sh and writes the ready sentinel
+#   08_experimentalist     the Harbor datasets, task template and agent wrapper, plus the task image
+#   09_replay_watcher      arms the service that loads the traces into Helix Intake
+#   10_smoke_and_ready     runs smoke_test.sh and writes the ready sentinel
 #
 # What it deliberately does NOT do: install NeMo Helix (participants do that),
 # or clone the Helix repo or docs.
@@ -42,8 +43,9 @@ STEPS=(
   05_model
   06_hermes
   07_study_files
-  08_replay_watcher
-  09_smoke_and_ready
+  08_experimentalist
+  09_replay_watcher
+  10_smoke_and_ready
 )
 
 for step in "${STEPS[@]}"; do

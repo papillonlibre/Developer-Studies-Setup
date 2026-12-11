@@ -1,0 +1,10 @@
+{
+  "required_fact_groups": [
+    [
+      "draft",
+      "not yet approved",
+      "not approved",
+      "not been approved"
+    ]
+  ]
+}
